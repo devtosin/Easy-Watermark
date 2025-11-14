@@ -1,44 +1,46 @@
-# Image Watermark – Transparency Fix (GD)
+# Improved GD Image Transparency Handling for WordPress Watermark Plugin Easy Watermark by Wojtek Szałkiewicz 
 
-## Overview
-
-This patch addresses an issue in the GD-based watermarking path where transparent PNG (and WebP) watermarks were rendered with a black background when applied to transparent images. The root cause was the use of `imagecopymerge()`, which does not preserve alpha transparency correctly.
-
-The changes below modify how images are loaded, resized, and composited so that PNG/WebP transparency is preserved end-to-end.
+This repository contains updated code for improving transparency handling in the plugin. The changes ensure correct processing of PNG, WebP, and AVIF images when applying watermarks — including full alpha-channel preservation.
 
 ---
 
-## Problem Description
+## 📌 Overview
 
-When using GD:
+The plugin incorrectly process images with transparency, resulting in:
 
-- Applying a transparent PNG watermark on a transparent PNG/WebP base image caused the watermark’s transparent regions to appear with a black background.
-- This occurred because `imagecopymerge()` flattens alpha and does not support full per-pixel transparency.
+- Black backgrounds behind watermark images  
+- Entire PNG/WebP images turning black  
+- Loss of transparency after watermarking  
+- Missing support for WebP and AVIF formats  
+
+These issues stem from limitations or misuses of GD’s default behavior when working with transparent images.
+
+This repository includes updated classes and helpers that fully resolve these issues.
 
 ---
 
-## Technical Changes
+## 📁 Updated Components
 
-### 1. Alpha-Safe Image Loading (`get_image_resource`)
+The following plugin components were modified:
 
-**File/Method:**  
-`Image_Watermark` class → `private function get_image_resource( $filepath, $mime_type )`
+- `AttachmentProcessorGD` (core image processor)
+- `Image` helper (supported MIME detection)
+- `Watermark` model (default supported formats)
 
-**Changes:**
+Each file has been updated to correctly handle transparency and modern formats.
 
-- Removed unnecessary transparent fills that were applied after image creation.
-- Ensured PNG and WebP images are loaded with alpha handling configured correctly:
+---
+
+## 🛠️ Technical Fixes
+
+### **1. Transparent Canvases Initialized Correctly**
+
+GD’s `imagecreatetruecolor()` creates a **black canvas** unless you manually initialize it.
+
+To fix this, new canvases are now created with:
 
 ```php
-case 'image/png':
-    $image = imagecreatefrompng($filepath);
-    imagealphablending($image, false);
-    imagesavealpha($image, true);
-    break;
-
-case 'image/webp':
-    $image = imagecreatefromwebp($filepath);
-    imagealphablending($image, false);
-    imagesavealpha($image, true);
-    break;
-# Easy-Watermark
+imagealphablending($img, false);
+imagesavealpha($img, true);
+$transparent = imagecolorallocatealpha($img, 0, 0, 0, 127);
+imagefill($img, 0, 0, $transparent);
